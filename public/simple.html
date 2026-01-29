@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>无人机调度系统 - 简化版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a, #1a1a2e);
+            color: #00ff88;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+        }
+        
+        .status-panel {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #00ff88;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.3);
+        }
+        
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .status-item {
+            background: rgba(0, 255, 136, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #00ff88;
+        }
+        
+        .status-label {
+            font-size: 0.9em;
+            color: #888;
+            margin-bottom: 5px;
+        }
+        
+        .status-value {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #00ff88;
+        }
+        
+        .airports-section {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #00ff88;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .airports-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        
+        .airport-card {
+            background: rgba(0, 255, 136, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #00ff88;
+            transition: all 0.3s ease;
+        }
+        
+        .airport-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 255, 136, 0.3);
+        }
+        
+        .airport-name {
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #00ff88;
+        }
+        
+        .airport-info {
+            margin-bottom: 5px;
+            color: #ccc;
+        }
+        
+        .test-section {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #00ff88;
+            border-radius: 15px;
+            padding: 30px;
+        }
+        
+        .test-button {
+            background: linear-gradient(45deg, #00ff88, #00cc6a);
+            color: #000;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 255, 136, 0.3);
+        }
+        
+        .test-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 255, 136, 0.4);
+        }
+        
+        .result-area {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid #00ff88;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .connection-status {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        
+        .connected {
+            background: #00ff88;
+        }
+        
+        .disconnected {
+            background: #ff4444;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚁 无人机智能调度系统</h1>
+            <p>东莞地区三机场就近调度平台</p>
+        </div>
+        
+        <div class="status-panel">
+            <h2>📊 系统状态</h2>
+            <div class="status-grid">
+                <div class="status-item">
+                    <div class="status-label">连接状态</div>
+                    <div class="status-value">
+                        <span class="connection-status disconnected" id="connection-dot"></span>
+                        <span id="connection-text">检查中...</span>
+                    </div>
+                </div>
+                <div class="status-item">
+                    <div class="status-label">API 端点</div>
+                    <div class="status-value">http://localhost:3000/drone/command</div>
+                </div>
+                <div class="status-item">
+                    <div class="status-label">活跃机场</div>
+                    <div class="status-value">3 个机场就绪</div>
+                </div>
+                <div class="status-item">
+                    <div class="status-label">调度算法</div>
+                    <div class="status-value">Haversine 距离计算</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="airports-section">
+            <h2>✈️ 机场配置</h2>
+            <div class="airports-grid">
+                <div class="airport-card">
+                    <div class="airport-name">🏢 顶好大厦机场 (DH01)</div>
+                    <div class="airport-info">📍 坐标: 23.018°N, 113.766°E</div>
+                    <div class="airport-info">🏔️ 高度: 20m</div>
+                    <div class="airport-info">📶 状态: 活跃</div>
+                </div>
+                <div class="airport-card">
+                    <div class="airport-name">🏢 创投大厦机场 (CT02)</div>
+                    <div class="airport-info">📍 坐标: 22.950°N, 113.894°E</div>
+                    <div class="airport-info">🏔️ 高度: 25m</div>
+                    <div class="airport-info">📶 状态: 活跃</div>
+                </div>
+                <div class="airport-card">
+                    <div class="airport-name">🏢 怡丰昌盛机场 (YF03)</div>
+                    <div class="airport-info">📍 坐标: 23.010°N, 113.757°E</div>
+                    <div class="airport-info">🏔️ 高度: 18m</div>
+                    <div class="airport-info">📶 状态: 活跃</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <h2>🧪 系统测试</h2>
+            <p>测试无人机调度功能和 API 连接状态</p>
+            
+            <button class="test-button" onclick="testConnection()">🔗 测试连接</button>
+            <button class="test-button" onclick="testDispatch()">🚁 测试调度</button>
+            <button class="test-button" onclick="testCozeFormat()">📡 测试 Coze 格式</button>
+            <button class="test-button" onclick="clearResults()">🧹 清除结果</button>
+            
+            <div class="result-area" id="results">等待测试...</div>
+        </div>
+    </div>
+
+    <script>
+        // 检查连接状态
+        async function checkConnection() {
+            try {
+                const response = await fetch('/drone/command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ test: true })
+                });
+                
+                const dot = document.getElementById('connection-dot');
+                const text = document.getElementById('connection-text');
+                
+                if (response.ok || response.status === 400) {
+                    dot.className = 'connection-status connected';
+                    text.textContent = '已连接';
+                    return true;
+                } else {
+                    dot.className = 'connection-status disconnected';
+                    text.textContent = '连接失败';
+                    return false;
+                }
+            } catch (error) {
+                const dot = document.getElementById('connection-dot');
+                const text = document.getElementById('connection-text');
+                dot.className = 'connection-status disconnected';
+                text.textContent = '服务器离线';
+                return false;
+            }
+        }
+        
+        function addResult(title, content) {
+            const results = document.getElementById('results');
+            const timestamp = new Date().toLocaleTimeString();
+            results.textContent += `[${timestamp}] ${title}\n${content}\n\n`;
+            results.scrollTop = results.scrollHeight;
+        }
+        
+        async function testConnection() {
+            addResult('🔗 连接测试', '正在检查服务器连接...');
+            const connected = await checkConnection();
+            if (connected) {
+                addResult('✅ 连接成功', '服务器正常响应');
+            } else {
+                addResult('❌ 连接失败', '请检查服务器是否启动');
+            }
+        }
+        
+        async function testDispatch() {
+            addResult('🚁 调度测试', '发送测试调度请求...');
+            
+            try {
+                const response = await fetch('/drone/command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        target_coordinate: "22.964133,113.903876",
+                        task_type: "TEST",
+                        mission_id: "TEST_" + Date.now()
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    addResult('✅ 调度成功', 
+                        `选中机场: ${result.selectedAirport}\n` +
+                        `飞行距离: ${result.distance}\n` +
+                        `预计时间: ${result.estimatedTime}\n` +
+                        `目标坐标: ${result.coordinates.lat}, ${result.coordinates.lng}`
+                    );
+                } else {
+                    addResult('❌ 调度失败', JSON.stringify(result, null, 2));
+                }
+            } catch (error) {
+                addResult('💥 网络错误', error.message);
+            }
+        }
+        
+        async function testCozeFormat() {
+            addResult('📡 Coze 格式测试', '测试 Coze 工作流数据格式...');
+            
+            try {
+                const response = await fetch('/drone/command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        mission_id: "AUTO_GEN_" + new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14),
+                        timestamp: new Date().toISOString(),
+                        task_type: "INSPECTION",
+                        target_coordinate: "23.018,113.766",
+                        flight_params: {
+                            altitude: 80,
+                            speed: 5
+                        },
+                        weather_status: "SAFE",
+                        risk_level: "LOW"
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    addResult('✅ Coze 格式成功', 
+                        `任务类型: ${result.target}\n` +
+                        `选中机场: ${result.selectedAirport}\n` +
+                        `数据来源: ${result.debug.dataSource}\n` +
+                        `坐标解析: ${result.coordinates.lat}, ${result.coordinates.lng}`
+                    );
+                } else {
+                    addResult('❌ Coze 格式失败', JSON.stringify(result, null, 2));
+                }
+            } catch (error) {
+                addResult('💥 网络错误', error.message);
+            }
+        }
+        
+        function clearResults() {
+            document.getElementById('results').textContent = '结果已清除...';
+        }
+        
+        // 页面加载时自动检查连接
+        window.addEventListener('load', () => {
+            setTimeout(checkConnection, 1000);
+        });
+        
+        // 定期检查连接状态
+        setInterval(checkConnection, 30000);
+    </script>
+</body>
+</html>

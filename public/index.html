@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>无人机飞控可视化模拟器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #0a0a0a;
+            color: #00ff88;
+            overflow: hidden;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid #00ff88;
+            border-radius: 8px;
+            padding: 15px;
+            min-width: 280px;
+            z-index: 100;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .info-item {
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .label {
+            color: #888;
+        }
+        
+        .value {
+            color: #00ff88;
+            font-weight: bold;
+        }
+        
+        #controls-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid #00ff88;
+            border-radius: 8px;
+            padding: 15px;
+            min-width: 200px;
+            z-index: 100;
+            font-size: 12px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .control-group {
+            margin-bottom: 10px;
+        }
+        
+        .control-title {
+            color: #00ff88;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .control-item {
+            color: #ccc;
+            margin-bottom: 3px;
+        }
+        
+        #status {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #00ff88;
+            border-radius: 8px;
+            padding: 10px;
+            z-index: 100;
+        }
+        
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        
+        .connected {
+            background: #00ff88;
+        }
+        
+        .disconnected {
+            background: #ff4444;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00ff88;
+            font-size: 18px;
+            z-index: 200;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="loading">正在初始化 3D 场景...</div>
+        
+        <div id="info-panel">
+            <h3 style="margin-bottom: 15px; color: #00ff88;">🚁 智能调度系统</h3>
+            <div class="info-item">
+                <span class="label">当前任务:</span>
+                <span class="value" id="location">系统待命</span>
+            </div>
+            <div class="info-item">
+                <span class="label">目标纬度:</span>
+                <span class="value" id="latitude">--</span>
+            </div>
+            <div class="info-item">
+                <span class="label">目标经度:</span>
+                <span class="value" id="longitude">--</span>
+            </div>
+            <div class="info-item">
+                <span class="label">飞行高度:</span>
+                <span class="value" id="altitude">-- m</span>
+            </div>
+            <div class="info-item">
+                <span class="label">飞行状态:</span>
+                <span class="value" id="flight-status">待命中</span>
+            </div>
+            <div class="info-item">
+                <span class="label">调度模式:</span>
+                <span class="value">就近机场智能调度</span>
+            </div>
+        </div>
+        
+        <div id="controls-panel">
+            <h3 style="margin-bottom: 15px; color: #00ff88;">🎮 控制说明</h3>
+            <div class="control-group">
+                <div class="control-title">鼠标控制:</div>
+                <div class="control-item">• 拖拽: 旋转视角</div>
+                <div class="control-item">• 滚轮: 缩放距离</div>
+            </div>
+            <div class="control-group">
+                <div class="control-title">键盘控制:</div>
+                <div class="control-item">• WASD: 调整视角</div>
+                <div class="control-item">• QE: 缩放距离</div>
+            </div>
+            <div class="control-group">
+                <div class="control-title">智能调度特色:</div>
+                <div class="control-item">• 3个虚拟机场基地</div>
+                <div class="control-item">• 自动就近调度算法</div>
+                <div class="control-item">• 完整飞行动画序列</div>
+                <div class="control-item">• 实时飞行路径显示</div>
+                <div class="control-item">• 升空→巡航→降落</div>
+            </div>
+            <div class="control-group">
+                <div class="control-title">机场基地:</div>
+                <div class="control-item">🏢 顶好大厦机场 (DH01)</div>
+                <div class="control-item">🏢 创投大厦机场 (CT02)</div>
+                <div class="control-item">🏢 怡丰昌盛机场 (YF03)</div>
+            </div>
+            <div class="control-group">
+                <div class="control-title">飞行阶段:</div>
+                <div class="control-item">🛫 起飞 (Takeoff)</div>
+                <div class="control-item">⬆️ 爬升 (Climb)</div>
+                <div class="control-item">✈️ 巡航 (Cruise)</div>
+                <div class="control-item">🛬 降落 (Landing)</div>
+            </div>
+        </div>
+        
+        <div id="status">
+            <span class="status-dot disconnected" id="status-dot"></span>
+            <span id="status-text">连接中...</span>
+        </div>
+    </div>
+
+    <!-- Three.js CDN with fallback -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Fallback for Three.js
+        if (typeof THREE === 'undefined') {
+            console.log('主 CDN 失败，尝试备用 CDN...');
+            document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');
+        }
+    </script>
+    
+    <!-- Socket.IO CDN with fallback -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+        // Socket.IO 是可选的，如果加载失败也没关系
+        if (typeof io === 'undefined') {
+            console.log('Socket.IO 未加载，将使用 HTTP 模式');
+        }
+    </script>
+    
+    <script src="app.js"></script>
+</body>
+</html>

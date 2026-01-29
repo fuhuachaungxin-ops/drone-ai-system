@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>无人机智能调度系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #0a0a0a;
+            color: #00ff88;
+            overflow: hidden;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid #00ff88;
+            border-radius: 8px;
+            padding: 15px;
+            min-width: 280px;
+            z-index: 100;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .info-item {
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .label {
+            color: #888;
+        }
+        
+        .value {
+            color: #00ff88;
+            font-weight: bold;
+        }
+        
+        #status {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #00ff88;
+            border-radius: 8px;
+            padding: 10px;
+            z-index: 100;
+        }
+        
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        
+        .connected {
+            background: #00ff88;
+        }
+        
+        .disconnected {
+            background: #ff4444;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00ff88;
+            font-size: 18px;
+            z-index: 200;
+        }
+        
+        #debug {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid #ff4444;
+            border-radius: 8px;
+            padding: 15px;
+            max-width: 300px;
+            z-index: 100;
+            font-size: 12px;
+            font-family: monospace;
+            color: #ff4444;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="loading">正在初始化系统...</div>
+        
+        <div id="info-panel">
+            <h3 style="margin-bottom: 15px; color: #00ff88;">🚁 智能调度系统</h3>
+            <div class="info-item">
+                <span class="label">当前任务:</span>
+                <span class="value" id="location">系统待命</span>
+            </div>
+            <div class="info-item">
+                <span class="label">目标纬度:</span>
+                <span class="value" id="latitude">--</span>
+            </div>
+            <div class="info-item">
+                <span class="label">目标经度:</span>
+                <span class="value" id="longitude">--</span>
+            </div>
+            <div class="info-item">
+                <span class="label">飞行高度:</span>
+                <span class="value" id="altitude">-- m</span>
+            </div>
+            <div class="info-item">
+                <span class="label">飞行状态:</span>
+                <span class="value" id="flight-status">待命中</span>
+            </div>
+            <div class="info-item">
+                <span class="label">调度模式:</span>
+                <span class="value">就近机场智能调度</span>
+            </div>
+        </div>
+        
+        <div id="status">
+            <span class="status-dot disconnected" id="status-dot"></span>
+            <span id="status-text">连接中...</span>
+        </div>
+        
+        <div id="debug">
+            <h4>🐛 调试信息</h4>
+            <div id="debug-content">等待连接...</div>
+        </div>
+    </div>
+
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Socket.IO CDN -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    
+    <script>
+        // 简化版 JavaScript
+        let socket;
+        let isConnected = false;
+        let scene, camera, renderer;
+        
+        // 调试函数
+        function addDebug(message) {
+            const debugContent = document.getElementById('debug-content');
+            const timestamp = new Date().toLocaleTimeString();
+            debugContent.innerHTML += `<br>[${timestamp}] ${message}`;
+            console.log(`[DEBUG] ${message}`);
+        }
+        
+        // 初始化 3D 场景
+        function initScene() {
+            try {
+                addDebug('开始初始化 3D 场景...');
+                
+                // 创建场景
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x0a0a0a);
+                
+                // 创建相机
+                camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(50, 50, 50);
+                camera.lookAt(0, 0, 0);
+                
+                // 创建渲染器
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                document.getElementById('container').appendChild(renderer.domElement);
+                
+                // 创建简单的地面
+                const groundGeometry = new THREE.PlaneGeometry(200, 200);
+                const groundMaterial = new THREE.MeshBasicMaterial({ color: 0x2d4a2b });
+                const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+                ground.rotation.x = -Math.PI / 2;
+                scene.add(ground);
+                
+                // 创建网格
+                const gridHelper = new THREE.GridHelper(200, 20, 0x00ff88, 0x004422);
+                scene.add(gridHelper);
+                
+                // 创建一个简单的无人机（立方体）
+                const droneGeometry = new THREE.BoxGeometry(2, 1, 2);
+                const droneMaterial = new THREE.MeshBasicMaterial({ color: 0x00ff88 });
+                const drone = new THREE.Mesh(droneGeometry, droneMaterial);
+                drone.position.set(0, 10, 0);
+                scene.add(drone);
+                
+                // 添加光源
+                const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+                scene.add(ambientLight);
+                
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(50, 50, 50);
+                scene.add(directionalLight);
+                
+                // 开始渲染循环
+                animate();
+                
+                addDebug('3D 场景初始化完成');
+                document.getElementById('loading').style.display = 'none';
+                
+            } catch (error) {
+                addDebug(`3D 场景初始化失败: ${error.message}`);
+            }
+        }
+        
+        // 渲染循环
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+        
+        // 初始化 WebSocket
+        function initSocket() {
+            try {
+                addDebug('正在连接 WebSocket...');
+                socket = io();
+                
+                socket.on('connect', () => {
+                    addDebug('WebSocket 连接成功');
+                    isConnected = true;
+                    updateConnectionStatus();
+                });
+                
+                socket.on('disconnect', () => {
+                    addDebug('WebSocket 连接断开');
+                    isConnected = false;
+                    updateConnectionStatus();
+                });
+                
+                socket.on('systemInit', (data) => {
+                    addDebug('收到系统初始化数据');
+                    console.log('系统初始化:', data);
+                });
+                
+                socket.on('flightDispatch', (data) => {
+                    addDebug('收到飞行调度指令');
+                    console.log('飞行调度:', data);
+                    updateFlightInfo(data);
+                });
+                
+                socket.on('flightCompleted', (data) => {
+                    addDebug('飞行任务完成');
+                    console.log('飞行完成:', data);
+                });
+                
+                socket.on('connect_error', (error) => {
+                    addDebug(`WebSocket 连接错误: ${error.message}`);
+                });
+                
+            } catch (error) {
+                addDebug(`WebSocket 初始化失败: ${error.message}`);
+            }
+        }
+        
+        // 更新连接状态
+        function updateConnectionStatus() {
+            const statusDot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+            
+            if (isConnected) {
+                statusDot.className = 'status-dot connected';
+                statusText.textContent = '已连接';
+            } else {
+                statusDot.className = 'status-dot disconnected';
+                statusText.textContent = '连接断开';
+            }
+        }
+        
+        // 更新飞行信息
+        function updateFlightInfo(data) {
+            try {
+                const flightPlan = data.flightPlan;
+                
+                document.getElementById('location').textContent = 
+                    `${flightPlan.departure.airport} → ${flightPlan.destination.name}`;
+                document.getElementById('latitude').textContent = 
+                    flightPlan.destination.coordinates[1].toFixed(6);
+                document.getElementById('longitude').textContent = 
+                    flightPlan.destination.coordinates[0].toFixed(6);
+                document.getElementById('altitude').textContent = 
+                    flightPlan.destination.coordinates[2] + ' m';
+                document.getElementById('flight-status').textContent = 
+                    `飞行中 (${flightPlan.distance.toFixed(2)}km)`;
+                
+                addDebug(`更新飞行信息: ${flightPlan.departure.airport} → ${flightPlan.destination.name}`);
+                
+            } catch (error) {
+                addDebug(`更新飞行信息失败: ${error.message}`);
+            }
+        }
+        
+        // 窗口大小调整
+        function onWindowResize() {
+            if (camera && renderer) {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        }
+        
+        // 初始化应用
+        function init() {
+            addDebug('开始初始化应用...');
+            initScene();
+            initSocket();
+            window.addEventListener('resize', onWindowResize);
+            addDebug('应用初始化完成');
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
